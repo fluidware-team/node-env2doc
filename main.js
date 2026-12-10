@@ -8,7 +8,7 @@ const { join, dirname } = require('path');
 
 const OUTPUTS = ['md', 'json'];
 
-const { values: { path, output, help, sort, dependency } } = parseArgs({
+const { values: { path, output, help, sort, dependency, file, check } } = parseArgs({
   strict: true,
   options: {
     path: {
@@ -29,6 +29,14 @@ const { values: { path, output, help, sort, dependency } } = parseArgs({
       type: 'boolean',
       short: 'd'
     },
+    file: {
+      type: 'string',
+      short: 'f'
+    },
+    check: {
+      type: 'boolean',
+      short: 'c'
+    },
     help: {
       type: 'boolean',
       short: 'h'
@@ -42,6 +50,8 @@ function printHelp(err) {
   -o,--output=''\toutput (json|md) default md
   -s,--sort\toutput variables in alphabetical order
   -d,--dependency=false\tparse dependencies that use @fluidware-it/saddlebag
+  -f,--file=''\t\twrite output to file instead of stdout
+  -c,--check=false\tcheck that file (-f) is up to date, exit with error otherwise
   -h,--help=false\tprint this help
 
 Usage:
@@ -56,6 +66,11 @@ if (help) {
 
 if (!path) {
   console.log(`Error:  must specify -p\n`)
+  printHelp(true);
+}
+
+if (check && !file) {
+  console.log(`Error: -c requires -f\n`)
   printHelp(true);
 }
 
@@ -109,6 +124,12 @@ function getDefault(type, args) {
   return '';
 }
 
+const outputChunks = [];
+
+function emit(text) {
+  outputChunks.push(text);
+}
+
 function print(data, arg) {
   if (Object.keys(data).length === 0) {
     return;
@@ -120,7 +141,7 @@ function print(data, arg) {
 
     case 'json':
     default:
-      console.log(JSON.stringify(data, null, 3));
+      emit(JSON.stringify(data, null, 3));
   }
 }
 
@@ -151,7 +172,7 @@ function printMD(data, depName) {
     const env = data[key];
     outs.push(`| ${key.padEnd(maxColLength1, ' ')} | ${(getType(env.type) || '').padStart(maxColLength2, ' ')} | ${`${getDefault(env.type, env.args)}`.padStart(maxColLength3, ' ')} | ${(isRequired(env.type) ? '*' : '').padStart(maxColLength4, ' ')} | ${`${env.comment !== undefined ? env.comment : ''}`.padStart(maxColLength5, ' ')} |`)
   })
-  console.log(outs.join('\n'))
+  emit(outs.join('\n'))
 }
 
 function buildTemplate(argument) {
@@ -307,6 +328,32 @@ if (dependency) {
     scanDeps('node_modules')
   } catch (e) {
     console.error(`failed to open path ${path}: ${e.message}`);
+    process.exit(1);
+  }
+}
+
+const result = outputChunks.length ? outputChunks.join('\n') + '\n' : '';
+
+if (!file) {
+  process.stdout.write(result);
+} else if (check) {
+  let current;
+  try {
+    current = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    console.error(`Check failed: cannot read ${file}: ${e.message}`);
+    process.exit(1);
+  }
+  if (current !== result) {
+    console.error(`Check failed: ${file} is not up to date, regenerate it with -f ${file}`);
+    process.exit(1);
+  }
+  console.error(`${file} is up to date`);
+} else {
+  try {
+    fs.writeFileSync(file, result);
+  } catch (e) {
+    console.error(`failed to write ${file}: ${e.message}`);
     process.exit(1);
   }
 }

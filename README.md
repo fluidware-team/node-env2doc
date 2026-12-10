@@ -21,6 +21,18 @@ env2doc -p /path/to/javascript/files
 
 by default, it outputs in Markdown format. Use `-o json` arg to output in JSON format
 
+Use `-f <file>` to write the output to a file instead of stdout
+
+```
+env2doc -p /path/to/javascript/files -f ENV.md
+```
+
+Use `-c` together with `-f` to check that the file is up to date (e.g. in CI or in a pre-commit hook): the file is not written, and the process exits with code `1` if its content differs from the generated output
+
+```
+env2doc -p /path/to/javascript/files -f ENV.md -c
+```
+
 ### Examples
 
 ```
