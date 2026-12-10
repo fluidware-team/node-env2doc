@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 const fs = require('fs');
-const esprima = require('esprima-next');
+const babelParser = require('@babel/parser');
 const { visit } = require('ast-types');
 const { parseArgs } = require("node:util");
 const { join, dirname } = require('path');
@@ -205,7 +205,13 @@ function scanSources(path) {
     const sourceCode = fs.readFileSync(source).toString('utf-8');
     let ast;
     try {
-      ast = esprima.parseScript(sourceCode, { comment: true, loc: true });
+      ast = babelParser.parse(sourceCode, {
+        sourceType: 'unambiguous',
+        allowReturnOutsideFunction: true,
+        allowAwaitOutsideFunction: true,
+        allowImportExportEverywhere: true,
+        plugins: ['estree']
+      });
     } catch (e) {
       console.error(`Failed to parse ${source}: ${e.message}`);
       continue;
